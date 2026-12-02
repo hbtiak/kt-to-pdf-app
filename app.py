@@ -60,7 +60,9 @@ st.caption(
 # ------------------------------------------------------------------
 # HARDCODED KEY (POC only — move to st.secrets for production)
 # ------------------------------------------------------------------
-HARDCODED_GEMINI_KEY = "AQ.Ab8RN6LypXPQgjNn1g_VGqHGE7m8EYofW-hUr4s64ZGejSVl3A"
+# CHANGED: Replace with a NEW key generated from Google AI Studio.
+# The old key that was pasted in chat should be revoked.
+HARDCODED_GEMINI_KEY = "PASTE_YOUR_NEW_GEMINI_KEY_HERE"
 
 # ------------------------------------------------------------------
 # SIDEBAR
@@ -80,18 +82,18 @@ with st.sidebar:
     if not gemini_api_key:
         gemini_api_key = HARDCODED_GEMINI_KEY
 
+    # CHANGED: Real Gemini model IDs (the old gemini-3.x names do not exist)
     llm_model = st.selectbox(
         "Gemini model",
         [
-            "gemini-3.8-flash",
-            "gemini-3.7-flash",
-            "gemini-3.5-flash",
-            "gemini-3.1-flash-lite",
+            "gemini-2.5-flash",
+            "gemini-2.5-pro",
+            "gemini-2.0-flash",
         ],
         index=0,
         help=(
-            "If 3.8 Flash returns 503, try 3.1 Flash-Lite — it's often "
-            "more reliable during peak demand."
+            "If one model returns 503, try another — Gemini free tier "
+            "can be busy at peak times."
         ),
     )
 
@@ -251,14 +253,17 @@ Do not include markdown, code fences, or any text outside the JSON.
 """
 
 
+# CHANGED: Replaced the OpenAI SDK call with the official google-genai SDK.
+# The OpenAI-compatible endpoint rejects AQ.* keys with
+# ACCESS_TOKEN_TYPE_UNSUPPORTED, so we must use the native client.
 def structure_with_llm(
     transcript: dict, api_key: str, model: str, max_retries: int = 3
 ) -> dict:
     """
-    Call Gemini (via OpenAI-compatible endpoint).
-    Uses a hard timeout so hung requests trigger retry instead of blocking.
+    Call Gemini via the official google-genai SDK.
     """
-    from openai import OpenAI
+    from google import genai
+    from google.genai import types
 
     # Build timestamped transcript
     lines = []
@@ -270,21 +275,17 @@ def structure_with_llm(
     if len(transcript_with_ts) > 60_000:
         transcript_with_ts = transcript_with_ts[:60_000] + "\n[...truncated...]"
 
-    client = OpenAI(
-        api_key=api_key,
-        base_url="https://generativelanguage.googleapis.com/v1beta/openai/",
-        timeout=60.0,
-    )
+    client = genai.Client(api_key=api_key)
 
     def _make_call():
-        return client.chat.completions.create(
+        return client.models.generate_content(
             model=model,
-            messages=[
-                {"role": "system", "content": STRUCTURE_PROMPT},
-                {"role": "user", "content": transcript_with_ts},
-            ],
-            temperature=0.3,
-            response_format={"type": "json_object"},
+            contents=transcript_with_ts,
+            config=types.GenerateContentConfig(
+                system_instruction=STRUCTURE_PROMPT,
+                temperature=0.3,
+                response_mime_type="application/json",
+            ),
         )
 
     last_error = None
@@ -303,7 +304,7 @@ def structure_with_llm(
                             "Gemini API timed out after 90s (server hang)"
                         )
 
-            raw = resp.choices[0].message.content
+            raw = resp.text
             try:
                 doc = json.loads(raw)
             except json.JSONDecodeError as e:
