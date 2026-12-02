@@ -275,7 +275,12 @@ def structure_with_llm(
     if len(transcript_with_ts) > 60_000:
         transcript_with_ts = transcript_with_ts[:60_000] + "\n[...truncated...]"
 
-    client = genai.Client(api_key=api_key)
+    # FIXED: Explicitly pass the api_key in the headers to prevent the SDK 
+    # from sending it as a Bearer token (which causes ACCESS_TOKEN_TYPE_UNSUPPORTED).
+    client = genai.Client(
+        api_key=api_key,
+        http_options={'headers': {'x-goog-api-key': api_key}}
+    )
 
     def _make_call():
         return client.models.generate_content(
