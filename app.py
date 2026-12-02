@@ -62,7 +62,7 @@ st.caption(
 # ------------------------------------------------------------------
 # CHANGED: Replace with a NEW key generated from Google AI Studio.
 # The old key that was pasted in chat should be revoked.
-HARDCODED_GEMINI_KEY = "PASTE_YOUR_NEW_GEMINI_KEY_HERE"
+HARDCODED_GEMINI_KEY = "AQ.Ab8RN6JzEZF_B3C3i2AIqsnCHfRinNpoP27-H3f1Q1s5020myg"
 
 # ------------------------------------------------------------------
 # SIDEBAR
